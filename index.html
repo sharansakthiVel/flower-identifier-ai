@@ -1,0 +1,119 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flower Identifier AI</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  color: #123d2b;
+  background: linear-gradient(135deg,#f4fbf2,#e8f5e9);
+  min-height: 100vh;
+}
+header { text-align: center; padding: 55px 20px 30px; }
+h1 { font-family: Georgia,serif; font-size: clamp(35px,6vw,60px); margin: 0 0 12px; }
+header p { color: #53645b; font-size: 18px; }
+main { max-width: 1100px; margin: auto; padding: 20px; }
+.upload {
+  background: white; padding: 28px; border-radius: 18px;
+  box-shadow: 0 8px 30px #163e2915; text-align: center;
+}
+input { display: block; margin: 20px auto; max-width: 100%; }
+button {
+  background: #087443; color: white; border: 0; border-radius: 10px;
+  padding: 15px 30px; font-size: 17px; cursor: pointer;
+}
+button:disabled { opacity: .6; cursor: wait; }
+#preview { display: none; max-width: 280px; max-height: 280px; object-fit: cover; border-radius: 14px; margin: 20px auto; }
+#status { color: #53645b; margin: 16px; }
+.results {
+  display: none; background: white; padding: 28px;
+  border-radius: 18px; margin-top: 24px;
+  box-shadow: 0 8px 30px #163e2915;
+}
+.result-row { display: grid; grid-template-columns: 125px 1fr 65px; gap: 12px; align-items: center; margin: 20px 0; }
+.track { background: #e8ece9; height: 13px; border-radius: 20px; overflow: hidden; }
+.fill { height: 100%; width: 0; background: #16834f; border-radius: 20px; }
+#winner { background: #e0f4df; padding: 18px; border-radius: 12px; text-align: center; font: bold 25px Georgia,serif; margin: 20px 0; }
+footer { text-align: center; color: #64756b; padding: 35px 15px; }
+@media(max-width:550px) {
+  .result-row { grid-template-columns: 95px 1fr 55px; gap: 7px; font-size: 13px; }
+  header { padding-top: 35px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>🌸 Flower Identifier AI</h1>
+  <p>Upload a flower photograph and discover its category.</p>
+</header>
+<main>
+  <section class="upload">
+    <h2>Identify Your Flower</h2>
+    <p>Choose a flower image from your device.</p>
+    <input type="file" id="imageInput" accept="image/*">
+    <img id="preview" alt="Selected flower">
+    <br>
+    <button id="identifyBtn" onclick="identifyFlower()">✦ Identify Flower</button>
+    <p id="status">Ready to identify your flower.</p>
+  </section>
+  <section class="results" id="results">
+    <h2>Prediction Results</h2>
+    <div id="winner"></div>
+    <div id="scores"></div>
+  </section>
+</main>
+<footer>🌿 Powered by AI · TensorFlow · MobileNetV2 · Flower Classification</footer>
+<script>
+const input = document.getElementById("imageInput");
+const preview = document.getElementById("preview");
+input.addEventListener("change", () => {
+  const file = input.files[0];
+  if (!file) return;
+  preview.src = URL.createObjectURL(file);
+  preview.style.display = "block";
+  document.getElementById("results").style.display = "none";
+  document.getElementById("status").textContent = "Image selected. Ready to identify.";
+});
+
+async function identifyFlower() {
+  const file = input.files[0];
+  if (!file) {
+    document.getElementById("status").textContent = "Please select an image first.";
+    return;
+  }
+  const button = document.getElementById("identifyBtn");
+  const status = document.getElementById("status");
+  button.disabled = true;
+  status.textContent = "AI is analysing your flower...";
+  try {
+    const data = new FormData();
+    data.append("file", file);
+    const response = await fetch("/api/predict", { method: "POST", body: data });
+    if (!response.ok) throw new Error(await response.text());
+    const result = await response.json();
+    const predictions = result.predictions;
+    const entries = Object.entries(predictions).sort((a,b) => b[1]-a[1]);
+    document.getElementById("winner").textContent =
+      "🌼 Predicted: " + entries[0][0];
+    document.getElementById("scores").innerHTML = entries.map(([name,score]) => `
+      <div class="result-row">
+        <strong>${name}</strong>
+        <div class="track"><div class="fill" style="width:${Math.max(0,Math.min(100,score*100))}%"></div></div>
+        <span>${(score*100).toFixed(2)}%</span>
+      </div>`).join("");
+    document.getElementById("results").style.display = "block";
+    status.textContent = "Identification complete!";
+  } catch (error) {
+    status.textContent = "Prediction failed: " + error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+</script>
+</body>
+</html>
